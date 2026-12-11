@@ -64,4 +64,4 @@ Sceneの事前非同期読み込みと、読み込み完了後のScene移動を�
 
 MonoBehaviour用のシングルトン基底クラスです。シーン上の既存インスタンス検索、自動生成、重複破棄、DontDestroyOnLoad、終了時の生成防止に対応し、属性で挙動を指定できます。
 
-- [詳細・使い方を見る →](Documentation/Singleton/SingletonBehaviour.md)
+- [詳細・使い方を見る →](Documentation/Common/SingletonBehaviour.md)
