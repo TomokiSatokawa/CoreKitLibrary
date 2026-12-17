@@ -14,13 +14,22 @@
       "dependencies": {},
       "hash": "cfefa0d9cba48a04ef65bea1bd2604c991a780c2"
     },
-    "com.t0m0.corekit": {
-      "version": "file:com.t0m0.corekit",
+    "com.t0m0.corekit.base": {
+      "version": "file:com.t0m0.corekit.base",
       "depth": 0,
       "source": "embedded",
       "dependencies": {
         "com.unity.inputsystem": "1.14.0",
         "com.cysharp.unitask": "2.5.11"
+      }
+    },
+    "com.t0m0.corekit.ui": {
+      "version": "file:com.t0m0.corekit.ui",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.t0m0.corekit.base": "1.4.2",
+        "com.unity.inputsystem": "1.14.0"
       }
     },
     "com.unity.ai.navigation": {
