@@ -1,12 +1,12 @@
 {
-    "name": "CoreKit",
-    "rootNamespace": "CoreKit",
+    "name": "CoreKit.UI.Editor",
+    "rootNamespace": "CoreKit.UI.Editor",
     "references": [
-        "GUID:75469ad4d38634e559750d17036d5f7c",
-        "GUID:f51ebe6a0ceec4240a699833d6309b23",
-        "GUID:49b49c76ee64f6b41bf28ef951cb0e50"
+        "GUID:85d9c62df74b4f609e0bacb38a75c0e1"
     ],
-    "includePlatforms": [],
+    "includePlatforms": [
+        "Editor"
+    ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,
