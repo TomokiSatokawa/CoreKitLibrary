@@ -21,12 +21,15 @@ namespace CoreKitEditor
         private PackageInfo[] _installedPackages = new PackageInfo[0];
         private ListRequest _listRequest;
         private AddRequest _addRequest;
+        private RemoveRequest _removeRequest;
+        private ModuleDefinition _activeModule;
+        private ModuleAction _activeAction;
         private string _errorMessage;
         private string _statusMessage;
 
         private bool IsBusy
         {
-            get { return _listRequest != null || _addRequest != null; }
+            get { return _listRequest != null || _addRequest != null || _removeRequest != null; }
         }
 
         [MenuItem("CoreKit/Module Manager")]
@@ -50,7 +53,7 @@ namespace CoreKitEditor
         {
             EditorGUILayout.LabelField("CoreKit モジュールマネージャー", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox(
-                "追加するモジュールの追加ボタンを押してください。Unity Package ManagerがPackages/manifest.jsonを更新し、依存パッケージを解決します。",
+                "モジュールの追加、更新、削除を行います。操作後はUnity Package Managerが依存関係を解決します。",
                 MessageType.Info);
 
             EditorGUILayout.BeginHorizontal();
@@ -64,6 +67,12 @@ namespace CoreKitEditor
 
             if (_listRequest != null)
                 EditorGUILayout.HelpBox("導入済みパッケージを確認しています...", MessageType.None);
+
+            if (_removeRequest != null)
+                EditorGUILayout.HelpBox("モジュールを削除しています...", MessageType.None);
+
+            if (_addRequest != null)
+                EditorGUILayout.HelpBox("モジュールを追加しています...", MessageType.None);
 
             foreach (var module in Modules)
                 DrawModule(module);
@@ -91,7 +100,20 @@ namespace CoreKitEditor
                     : installedPackage.isDirectDependency
                         ? "導入済み"
                         : "依存パッケージ経由で導入済み";
-                EditorGUILayout.LabelField(status, EditorStyles.miniLabel, GUILayout.Width(160));
+                EditorGUILayout.LabelField(status, EditorStyles.miniLabel, GUILayout.Width(180));
+
+                var canManagePackage = installedPackage.isDirectDependency
+                    && installedPackage.source != PackageSource.Embedded;
+                EditorGUI.BeginDisabledGroup(IsBusy || !canManagePackage);
+
+                if (installedPackage.source == PackageSource.Git
+                    && GUILayout.Button("更新", GUILayout.Width(60)))
+                    UpdateModule(module);
+
+                if (GUILayout.Button("削除", GUILayout.Width(60)))
+                    DeleteModule(module);
+
+                EditorGUI.EndDisabledGroup();
             }
             else
             {
@@ -117,13 +139,17 @@ namespace CoreKitEditor
             return null;
         }
 
-        private void RefreshPackages()
+        private void RefreshPackages(bool clearMessages = true)
         {
             if (IsBusy)
                 return;
 
-            _errorMessage = null;
-            _statusMessage = null;
+            if (clearMessages)
+            {
+                _errorMessage = null;
+                _statusMessage = null;
+            }
+
             _listRequest = Client.List(true, true);
             Repaint();
         }
@@ -135,6 +161,8 @@ namespace CoreKitEditor
 
             _errorMessage = null;
             _statusMessage = module.DisplayName + " を追加しています...";
+            _activeModule = module;
+            _activeAction = ModuleAction.Add;
 
             try
             {
@@ -144,6 +172,63 @@ namespace CoreKitEditor
             {
                 _errorMessage = exception.Message;
                 _statusMessage = null;
+                ClearActiveAction();
+            }
+
+            Repaint();
+        }
+
+        private void UpdateModule(ModuleDefinition module)
+        {
+            if (IsBusy)
+                return;
+
+            _errorMessage = null;
+            _statusMessage = module.DisplayName + " を更新しています...";
+            _activeModule = module;
+            _activeAction = ModuleAction.Update;
+
+            try
+            {
+                // Removing and re-adding the Git dependency makes UPM fetch the current branch revision.
+                _removeRequest = Client.Remove(module.PackageName);
+            }
+            catch (System.Exception exception)
+            {
+                _errorMessage = exception.Message;
+                _statusMessage = null;
+                ClearActiveAction();
+            }
+
+            Repaint();
+        }
+
+        private void DeleteModule(ModuleDefinition module)
+        {
+            if (IsBusy)
+                return;
+
+            if (!EditorUtility.DisplayDialog(
+                    "CoreKit モジュールの削除",
+                    module.DisplayName + " をこのプロジェクトの依存関係から削除します。続けますか？",
+                    "削除",
+                    "キャンセル"))
+                return;
+
+            _errorMessage = null;
+            _statusMessage = module.DisplayName + " を削除しています...";
+            _activeModule = module;
+            _activeAction = ModuleAction.Delete;
+
+            try
+            {
+                _removeRequest = Client.Remove(module.PackageName);
+            }
+            catch (System.Exception exception)
+            {
+                _errorMessage = exception.Message;
+                _statusMessage = null;
+                ClearActiveAction();
             }
 
             Repaint();
@@ -175,19 +260,81 @@ namespace CoreKitEditor
             {
                 if (_addRequest.Status == StatusCode.Success)
                 {
-                    _statusMessage = "追加しました。Unity Package Managerが依存関係を解決しています。";
+                    _statusMessage = _activeAction == ModuleAction.Update
+                        ? _activeModule.DisplayName + " を更新しました。"
+                        : _activeModule.DisplayName + " を追加しました。";
                     _addRequest = null;
-                    RefreshPackages();
+                    ClearActiveAction();
+                    RefreshPackages(false);
                 }
                 else
                 {
-                    _errorMessage = _addRequest.Error != null
+                    var requestError = _addRequest.Error != null
                         ? _addRequest.Error.message
                         : "モジュールを追加できませんでした。";
+                    _errorMessage = _activeAction == ModuleAction.Update
+                        ? _activeModule.DisplayName + " を削除した後、再追加できませんでした。 " + requestError
+                        : requestError;
+                    _statusMessage = null;
                     _addRequest = null;
+                    ClearActiveAction();
                     Repaint();
                 }
             }
+
+            if (_removeRequest != null && _removeRequest.IsCompleted)
+            {
+                if (_removeRequest.Status != StatusCode.Success)
+                {
+                    _errorMessage = _removeRequest.Error != null
+                        ? _removeRequest.Error.message
+                        : "モジュールを削除できませんでした。";
+                    _statusMessage = null;
+                    _removeRequest = null;
+                    ClearActiveAction();
+                    Repaint();
+                    return;
+                }
+
+                _removeRequest = null;
+
+                if (_activeAction == ModuleAction.Update)
+                {
+                    try
+                    {
+                        _statusMessage = _activeModule.DisplayName + " を再追加しています...";
+                        _addRequest = Client.Add(_activeModule.GitUrl);
+                    }
+                    catch (System.Exception exception)
+                    {
+                        _errorMessage = _activeModule.DisplayName + " を削除した後、再追加できませんでした。 " + exception.Message;
+                        _statusMessage = null;
+                        ClearActiveAction();
+                    }
+                }
+                else
+                {
+                    _statusMessage = _activeModule.DisplayName + " を削除しました。";
+                    ClearActiveAction();
+                    RefreshPackages(false);
+                }
+
+                Repaint();
+            }
+        }
+
+        private void ClearActiveAction()
+        {
+            _activeModule = null;
+            _activeAction = ModuleAction.None;
+        }
+
+        private enum ModuleAction
+        {
+            None,
+            Add,
+            Update,
+            Delete
         }
 
         private sealed class ModuleDefinition
