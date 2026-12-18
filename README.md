@@ -21,7 +21,7 @@ CoreKit.Base が使用する Input System と UniTask は、Unity Package Manage
 
 ## オプションモジュールの追加
 
-CoreKit.Base をインストールすると、Unity のメニューに **CoreKit > Module Manager** が表示されます。開いたWindowで追加したいモジュールの **追加** を押すと、そのモジュールと依存パッケージがプロジェクトに追加されます。
+CoreKit.Base をインストールすると、Unity のメニューに **CoreKit > Module Manager** が表示されます。Windowからモジュールの追加・更新・削除ができます。更新は登録されたGitブランチの最新版を取得し、削除はプロジェクトの直接依存からモジュールを外します。
 
 現在追加できるモジュール:
 
