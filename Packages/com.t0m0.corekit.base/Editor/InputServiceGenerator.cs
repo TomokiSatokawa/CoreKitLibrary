@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -87,3 +88,4 @@ namespace CoreKit.Inputs.Editor
         }
     }
 }
+#endif

@@ -1,4 +1,4 @@
-//AI
+#if UNITY_EDITOR
 using UnityEditor;
 using UnityEngine;
 
@@ -90,3 +90,4 @@ namespace CoreKit.DynamicEnum.Editor
         }
     }
 }
+#endif
