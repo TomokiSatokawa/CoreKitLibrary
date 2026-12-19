@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.PackageManager;
@@ -354,3 +355,4 @@ namespace CoreKitEditor
         }
     }
 }
+#endif

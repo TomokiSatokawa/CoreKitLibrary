@@ -1,4 +1,4 @@
-//AI
+#if UNITY_EDITOR
 using CoreKit.Sound;
 using UnityEditor;
 using UnityEditorInternal;
@@ -76,3 +76,4 @@ namespace CoreKit.Editor
         }
     }
 }
+#endif
