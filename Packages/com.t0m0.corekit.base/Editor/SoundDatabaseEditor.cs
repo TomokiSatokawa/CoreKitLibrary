@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System.Collections.Generic;
 using CoreKit.Sound;
 using UnityEditor;
 using UnityEditorInternal;
@@ -19,6 +20,12 @@ namespace CoreKit.Editor
         {
             _clipDatas = serializedObject.FindProperty("_clipDatas");
             _clipList = CreateList(_clipDatas);
+            Selection.selectionChanged += Repaint;
+        }
+
+        private void OnDisable()
+        {
+            Selection.selectionChanged -= Repaint;
         }
 
         public override void OnInspectorGUI()
@@ -48,8 +55,13 @@ namespace CoreKit.Editor
             list.elementHeightCallback = index =>
             {
                 SerializedProperty element = property.GetArrayElementAtIndex(index);
-                return EditorGUI.GetPropertyHeight(element, true)
-                       + EditorGUIUtility.standardVerticalSpacing * 2;
+                float height = EditorGUI.GetPropertyHeight(element, true)
+                               + EditorGUIUtility.standardVerticalSpacing * 2;
+
+                if (element.managedReferenceValue is RandomClipData)
+                    height += GetBatchAddControlsHeight();
+
+                return height;
             };
 
             list.drawElementCallback = (rect, index, active, focused) =>
@@ -57,10 +69,17 @@ namespace CoreKit.Editor
                 SerializedProperty element = property.GetArrayElementAtIndex(index);
 
                 rect.y += EditorGUIUtility.standardVerticalSpacing;
-                rect.height = EditorGUI.GetPropertyHeight(element, true);
+                float propertyHeight = EditorGUI.GetPropertyHeight(element, true);
+                rect.height = propertyHeight;
 
                 // SubclassSelectorのドロワーが型選択と子プロパティを描画する
                 EditorGUI.PropertyField(rect, element, true);
+
+                if (element.managedReferenceValue is RandomClipData)
+                {
+                    rect.y += propertyHeight + EditorGUIUtility.standardVerticalSpacing;
+                    DrawBatchAddControls(rect, element);
+                }
             };
 
             // SerializeReferenceは追加時に直前の要素と参照が共有されてしまうため、nullにリセットする
@@ -73,6 +92,98 @@ namespace CoreKit.Editor
             };
 
             return list;
+        }
+
+        private static float GetBatchAddControlsHeight()
+        {
+            return EditorGUIUtility.singleLineHeight * 2
+                   + EditorGUIUtility.standardVerticalSpacing * 2;
+        }
+
+        private static void DrawBatchAddControls(Rect position, SerializedProperty clipData)
+        {
+            Rect buttonRect = new Rect(
+                position.x,
+                position.y,
+                position.width,
+                EditorGUIUtility.singleLineHeight);
+
+            AudioClip[] selectedClips = GetAudioClips(Selection.objects);
+            using (new EditorGUI.DisabledScope(selectedClips.Length == 0))
+            {
+                string buttonLabel = selectedClips.Length == 0
+                    ? "Add Selected Clips"
+                    : $"Add Selected Clips ({selectedClips.Length})";
+
+                if (GUI.Button(buttonRect, buttonLabel))
+                    AddClips(clipData, selectedClips);
+            }
+
+            Rect dropRect = new Rect(
+                position.x,
+                buttonRect.yMax + EditorGUIUtility.standardVerticalSpacing,
+                position.width,
+                EditorGUIUtility.singleLineHeight);
+
+            GUI.Box(dropRect, "Drop AudioClips here to add", EditorStyles.helpBox);
+            HandleClipDrop(dropRect, clipData);
+        }
+
+        private static void HandleClipDrop(Rect dropRect, SerializedProperty clipData)
+        {
+            Event currentEvent = Event.current;
+            if (!dropRect.Contains(currentEvent.mousePosition))
+                return;
+
+            AudioClip[] draggedClips = GetAudioClips(DragAndDrop.objectReferences);
+            if (draggedClips.Length == 0)
+                return;
+
+            if (currentEvent.type == EventType.DragUpdated)
+            {
+                DragAndDrop.visualMode = DragAndDropVisualMode.Copy;
+                currentEvent.Use();
+            }
+            else if (currentEvent.type == EventType.DragPerform)
+            {
+                DragAndDrop.AcceptDrag();
+                AddClips(clipData, draggedClips);
+                currentEvent.Use();
+            }
+        }
+
+        private static AudioClip[] GetAudioClips(Object[] objects)
+        {
+            var clips = new List<AudioClip>();
+
+            foreach (Object obj in objects)
+            {
+                if (obj is AudioClip clip && AssetDatabase.Contains(clip))
+                    clips.Add(clip);
+            }
+
+            return clips.ToArray();
+        }
+
+        private static void AddClips(SerializedProperty clipData, AudioClip[] clips)
+        {
+            if (clips == null || clips.Length == 0)
+                return;
+
+            SerializedProperty entries = clipData.FindPropertyRelative("_clipEntry");
+            if (entries == null || !entries.isArray)
+                return;
+
+            int firstNewIndex = entries.arraySize;
+            entries.arraySize += clips.Length;
+
+            for (int i = 0; i < clips.Length; i++)
+            {
+                SerializedProperty entry = entries.GetArrayElementAtIndex(firstNewIndex + i);
+                entry.FindPropertyRelative("_clip").objectReferenceValue = clips[i];
+                entry.FindPropertyRelative("_volume").floatValue = 1f;
+                entry.FindPropertyRelative("_weight").floatValue = 1f;
+            }
         }
     }
 }
